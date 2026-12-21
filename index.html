@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>양파 게임 (Onion Game)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #E7EFE6;
+    color: #263829;
+    touch-action: none;
+  }
+
+  #rotate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: linear-gradient(135deg, #2C4230 0%, #1D2E20 100%);
+    color: #F4F9F4;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    gap: 18px;
+  }
+
+  .rotate-icon {
+    font-size: 64px;
+    animation: tiltPhone 1.8s ease-in-out infinite;
+  }
+
+  @keyframes tiltPhone {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(-90deg); }
+  }
+
+  #rotate-overlay h2 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  #rotate-overlay p {
+    font-size: 15px;
+    color: #B9D1BC;
+    line-height: 1.5;
+  }
+
+  @media screen and (orientation: portrait) {
+    #rotate-overlay {
+      display: flex;
+    }
+  }
+
+  .screen {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+  }
+
+  .screen.active {
+    display: flex;
+  }
+
+  #start-screen {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #F4F8F2 0%, #DCE8DA 100%);
+    padding: 16px 32px;
+    gap: 36px;
+  }
+
+  .start-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    max-width: 340px;
+  }
+
+  .game-title {
+    font-size: clamp(32px, 5vw, 48px);
+    font-weight: 900;
+    color: #244028;
+    text-shadow: 0 3px 0 #FFFFFF, 0 6px 14px rgba(36, 64, 40, 0.15);
+    margin-bottom: 8px;
+    letter-spacing: -1px;
+  }
+
+  #hero-canvas {
+    width: min(210px, 34vh);
+    height: min(210px, 34vh);
+    filter: drop-shadow(0 12px 18px rgba(38, 56, 41, 0.18));
+  }
+
+  .start-right {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(8px);
+    border: 2px solid #C5D8C3;
+    border-radius: 24px;
+    padding: 24px 28px;
+    width: min(360px, 46vw);
+    box-shadow: 0 12px 28px rgba(38, 56, 41, 0.1);
+    gap: 14px;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .input-group label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #49664D;
+  }
+
+  #nickname-input {
+    width: 100%;
+    padding: 12px 16px;
+    font-size: 16px;
+    font-weight: 700;
+    border: 2px solid #B8CEB6;
+    border-radius: 14px;
+    background: #F9FCF8;
+    color: #223525;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  #nickname-input:focus {
+    border-color: #4E8B57;
+    box-shadow: 0 0 0 3px rgba(78, 139, 87, 0.18);
+  }
+
+  #nickname-error {
+    font-size: 12px;
+    font-weight: 700;
+    color: #D64545;
+    min-height: 16px;
+  }
+
+  .btn-primary {
+    padding: 14px 20px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #FFFFFF;
+    background: linear-gradient(180deg, #5BA364 0%, #43854C 100%);
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #2F6436, 0 8px 16px rgba(47, 100, 54, 0.25);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+
+  .btn-primary:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #2F6436, 0 4px 8px rgba(47, 100, 54, 0.25);
+  }
+
+  #game-screen {
+    flex-direction: column;
+    background-color: #E4EDE3;
+    padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 14px) env(safe-area-inset-bottom, 8px) env(safe-area-inset-left, 14px);
+  }
+
+  .top-bar {
+    height: 46px;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    gap: 10px;
+  }
+
+  .top-left, .top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hud-btn {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 11px;
+    border: 1.5px solid #B5CBB4;
+    background: #F6FAF5;
+    color: #2D4631;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 2px 5px rgba(38, 56, 41, 0.08);
+  }
+
+  .hud-btn:active {
+    transform: scale(0.96);
+  }
+
+  .hud-btn.quit-btn {
+    border-color: #DFB5B5;
+    background: #FDF5F5;
+    color: #A63A3A;
+  }
+
+  .hud-pill {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 11px;
+    background: #FFFFFF;
+    border: 1.5px solid #C2D6C0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 800;
+    color: #273D2A;
+    box-shadow: 0 2px 5px rgba(38, 56, 41, 0.06);
+  }
+
+  .hud-pill span.val {
+    font-variant-numeric: tabular-nums;
+    color: #397A42;
+    font-size: 16px;
+  }
+
+  .hud-pill.time-low span.val {
+    color: #D64545;
+  }
+
+  .board-wrap {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 2px 4px 4px;
+  }
+
+  #game-canvas {
+    display: block;
+    border-radius: 16px;
+    background: #EDF4EC;
+    border: 2px solid #C4D6C2;
+    box-shadow: inset 0 2px 8px rgba(38, 56, 41, 0.06), 0 4px 14px rgba(38, 56, 41, 0.08);
+    touch-action: none;
+  }
+
+  #end-screen {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #F4F8F2 0%, #D9E6D7 100%);
+    padding: 16px 28px;
+    gap: 24px;
+  }
+
+  .result-card {
+    background: rgba(255, 255, 255, 0.92);
+    border: 2px solid #C3D6C1;
+    border-radius: 22px;
+    padding: 22px 26px;
+    width: min(310px, 38vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    box-shadow: 0 12px 28px rgba(38, 56, 41, 0.1);
+    gap: 12px;
+  }
+
+  .result-title {
+    font-size: 24px;
+    font-weight: 900;
+    color: #244028;
+  }
+
+  .result-nick {
+    font-size: 15px;
+    font-weight: 700;
+    color: #557359;
+    background: #EBF3EA;
+    padding: 4px 12px;
+    border-radius: 99px;
+  }
+
+  .score-box {
+    width: 100%;
+    background: #F4F9F3;
+    border: 1.5px solid #CFE0CE;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .score-main {
+    font-size: 34px;
+    font-weight: 900;
+    color: #3B7E44;
+    line-height: 1.1;
+  }
+
+  .score-sub {
+    font-size: 13px;
+    font-weight: 700;
+    color: #5E7A61;
+  }
+
+  .ranking-card {
+    background: rgba(255, 255, 255, 0.94);
+    border: 2px solid #C3D6C1;
+    border-radius: 22px;
+    padding: 16px 20px;
+    width: min(440px, 54vw);
+    height: min(330px, 86vh);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 28px rgba(38, 56, 41, 0.1);
+  }
+
+  .ranking-header {
+    font-size: 17px;
+    font-weight: 900;
+    color: #244028;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #E3EDE2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .ranking-list {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-right: 4px;
+  }
+
+  .rank-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 74px 72px;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #F6FAF5;
+    font-size: 13px;
+    font-weight: 700;
+    color: #2D4430;
+  }
+
+  .rank-row.me {
+    background: #DFF0DD;
+    border: 1.5px solid #63A36B;
+  }
+
+  .rank-num {
+    font-weight: 900;
+    color: #467C4E;
+  }
+
+  .rank-row:nth-child(1) .rank-num { color: #C98A14; }
+  .rank-row:nth-child(2) .rank-num { color: #6E7F80; }
+  .rank-row:nth-child(3) .rank-num { color: #A86032; }
+
+  .rank-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-right: 6px;
+  }
+
+  .rank-score {
+    text-align: right;
+    color: #2E6B36;
+    font-weight: 800;
+  }
+
+  .rank-time {
+    text-align: right;
+    color: #637D66;
+    font-size: 12px;
+  }
+
+  #quit-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    background: rgba(24, 38, 26, 0.52);
+    backdrop-filter: blur(3px);
+    align-items: center;
+    justify-content: center;
+  }
+
+  #quit-modal.active {
+    display: flex;
+  }
+
+  .modal-box {
+    background: #FFFFFF;
+    border: 2px solid #C2D6C0;
+    border-radius: 20px;
+    padding: 22px 26px;
+    width: min(320px, 84vw);
+    text-align: center;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .modal-box h3 {
+    font-size: 18px;
+    font-weight: 800;
+    color: #243B27;
+  }
+
+  .modal-box p {
+    font-size: 13px;
+    color: #5A735D;
+    line-height: 1.4;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .modal-actions button {
+    flex: 1;
+    padding: 11px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    border: none;
+  }
+
+  .btn-cancel {
+    background: #E7EFE6;
+    color: #364F39;
+  }
+
+  .btn-confirm-quit {
+    background: #D64545;
+    color: #FFFFFF;
+  }
+</style>
+</head>
+<body>
+
+  <div id="rotate-overlay">
+    <div class="rotate-icon">📱</div>
+    <h2>가로 모드로 화면을 돌려주세요!</h2>
+    <p>이 게임은 가로 화면 전용입니다.<br>화면을 가로로 돌리면 게임이 이어서 진행됩니다.</p>
+  </div>
+
+  <div id="start-screen" class="screen active">
+    <div class="start-left">
+      <h1 class="game-title">양파 게임</h1>
+      <canvas id="hero-canvas" width="260" height="260"></canvas>
+    </div>
+    <div class="start-right">
+      <div class="input-group">
+        <label for="nickname-input">플레이어 닉네임</label>
+        <input type="text" id="nickname-input" maxlength="12" placeholder="닉네임을 입력하세요 (중복 불가)" autocomplete="off">
+        <div id="nickname-error"></div>
+      </div>
+      <button id="start-btn" class="btn-primary">게임 시작</button>
+    </div>
+  </div>
+
+  <div id="game-screen" class="screen">
+    <div class="top-bar">
+      <div class="top-left">
+        <button id="quit-btn" class="hud-btn quit-btn">✕ 그만하기</button>
+        <button id="restart-btn" class="hud-btn">↻ 다시하기</button>
+        <button id="bgm-btn" class="hud-btn">🔊 BGM ON</button>
+      </div>
+      <div class="top-right">
+        <div class="hud-pill" id="time-pill">⏱ 남은 시간 <span class="val" id="time-display">120</span>초</div>
+        <div class="hud-pill">🧅 점수 <span class="val" id="score-display">0</span></div>
+      </div>
+    </div>
+    <div class="board-wrap" id="board-wrap">
+      <canvas id="game-canvas"></canvas>
+    </div>
+  </div>
+
+  <div id="end-screen" class="screen">
+    <div class="result-card">
+      <div class="result-title" id="end-title">게임 종료!</div>
+      <div class="result-nick" id="end-nickname">플레이어</div>
+      <div class="score-box">
+        <div class="score-main"><span id="end-score">0</span>점</div>
+        <div class="score-sub">남은 시간: <span id="end-time">0</span>초</div>
+      </div>
+      <button id="play-again-btn" class="btn-primary" style="width: 100%;">다시 하기</button>
+    </div>
+
+    <div class="ranking-card">
+      <div class="ranking-header">
+        <span>🏆 명예의 전당 TOP 10</span>
+        <span style="font-size: 12px; color: #67826A; font-weight: 700;">점수 · 남은시간 순</span>
+      </div>
+      <div class="ranking-list" id="ranking-list"></div>
+    </div>
+  </div>
+
+  <div id="quit-modal">
+    <div class="modal-box">
+      <h3>게임을 그만할까요?</h3>
+      <p>현재 진행 중인 점수는 저장되지 않고<br>처음 화면으로 돌아갑니다.</p>
+      <div class="modal-actions">
+        <button id="cancel-quit-btn" class="btn-cancel">계속하기</button>
+        <button id="confirm-quit-btn" class="btn-confirm-quit">처음으로</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const COLS = 15;
+  const ROWS = 8;
+  const TOTAL_TIME = 120;
+  const TARGET_SUM = 13;
+  const STORAGE_KEY = 'onion_game_rankings_v3';
+
+  const startScreen = document.getElementById('start-screen');
+  const gameScreen = document.getElementById('game-screen');
+  const endScreen = document.getElementById('end-screen');
+  const nicknameInput = document.getElementById('nickname-input');
+  const nicknameError = document.getElementById('nickname-error');
+  const startBtn = document.getElementById('start-btn');
+  const quitBtn = document.getElementById('quit-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  const bgmBtn = document.getElementById('bgm-btn');
+  const timePill = document.getElementById('time-pill');
+  const timeDisplay = document.getElementById('time-display');
+  const scoreDisplay = document.getElementById('score-display');
+  const boardWrap = document.getElementById('board-wrap');
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const heroCanvas = document.getElementById('hero-canvas');
+  const quitModal = document.getElementById('quit-modal');
+  const cancelQuitBtn = document.getElementById('cancel-quit-btn');
+  const confirmQuitBtn = document.getElementById('confirm-quit-btn');
+  const playAgainBtn = document.getElementById('play-again-btn');
+
+  let grid = [];
+  let score = 0;
+  let timeLeft = TOTAL_TIME;
+  let timerInterval = null;
+  let isPlaying = false;
+  let isPaused = false;
+  let currentNickname = '';
+
+  let isDragging = false;
+  let dragStart = { x: 0, y: 0 };
+  let dragEnd = { x: 0, y: 0 };
+  let selectedCells = [];
+
+  let cellW = 48;
+  let cellH = 48;
+  let padX = 6;
+  let padY = 6;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let spriteCache = {};
+  let particles = [];
+  let animFrameId = null;
+
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.bgmEnabled = true;
+      this.bgmPlaying = false;
+      this.bgmTimer = null;
+      this.step = 0;
+      this.masterGain = null;
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.85;
+        this.masterGain.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      try {
+        const buffer = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+
+    startBgm() {
+      this.unlock();
+      if (!this.bgmEnabled || this.bgmPlaying || !this.ctx) return;
+      this.bgmPlaying = true;
+      this.step = 0;
+
+      const melody = [
+        523.25, 659.25, 783.99, 659.25,
+        587.33, 698.46, 880.00, 698.46,
+        493.88, 587.33, 783.99, 587.33,
+        523.25, 659.25, 783.99, 987.77,
+        880.00, 783.99, 659.25, 587.33,
+        523.25, 587.33, 659.25, 783.99,
+        698.46, 659.25, 587.33, 493.88,
+        523.25, 0,      392.00, 0
+      ];
+
+      const bass = [
+        261.63, 0, 0, 0,
+        293.66, 0, 0, 0,
+        246.94, 0, 0, 0,
+        261.63, 0, 0, 0,
+        220.00, 0, 0, 0,
+        261.63, 0, 0, 0,
+        174.61, 0, 196.00, 0,
+        261.63, 0, 0, 0
+      ];
+
+      const playTick = () => {
+        if (!this.bgmPlaying || !this.bgmEnabled) return;
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        const now = this.ctx.currentTime;
+        const idx = this.step % melody.length;
+
+        if (!isPaused && isPlaying) {
+          const mFreq = melody[idx];
+          if (mFreq > 0) {
+            this.playSoftNote(mFreq, now, 0.55, 0.14, 'sine');
+            this.playSoftNote(mFreq * 2, now, 0.35, 0.03, 'triangle');
+          }
+          const bFreq = bass[idx];
+          if (bFreq > 0) {
+            this.playSoftNote(bFreq, now, 1.4, 0.11, 'triangle');
+          }
+        }
+        this.step++;
+      };
+
+      playTick();
+      this.bgmTimer = setInterval(playTick, 460);
+    }
+
+    playSoftNote(freq, time, duration, peakGain, type) {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, time);
+
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(peakGain, time + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(time);
+      osc.stop(time + duration + 0.03);
+    }
+
+    stopBgm() {
+      this.bgmPlaying = false;
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+
+    toggleBgm() {
+      this.unlock();
+      this.bgmEnabled = !this.bgmEnabled;
+      if (this.bgmEnabled) {
+        bgmBtn.textContent = '🔊 BGM ON';
+        if (isPlaying) this.startBgm();
+      } else {
+        bgmBtn.textContent = '🔇 BGM OFF';
+        this.stopBgm();
+      }
+    }
+
+    playPopSound(count) {
+      if (!this.ctx || !this.masterGain) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const now = this.ctx.currentTime;
+      const notes = count >= 4 ? [587.33, 783.99, 1046.5] : [523.25, 783.99];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        gain.gain.setValueAtTime(0.001, now + i * 0.055);
+        gain.gain.linearRampToValueAtTime(0.22, now + i * 0.055 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.22);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.24);
+      });
+    }
+  }
+
+  const sound = new SoundEngine();
+
+  function drawOnionGraphic(targetCtx, cx, cy, radius, numText) {
+    targetCtx.save();
+    targetCtx.translate(cx, cy);
+
+    targetCtx.fillStyle = 'rgba(35, 58, 38, 0.14)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, radius * 0.86, radius * 0.72, radius * 0.2, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    const leafBaseY = -radius * 0.72;
+    targetCtx.strokeStyle = '#4B964E';
+    targetCtx.lineWidth = Math.max(2.5, radius * 0.14);
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.moveTo(-radius * 0.06, leafBaseY);
+    targetCtx.quadraticCurveTo(-radius * 0.35, -radius * 1.15, -radius * 0.45, -radius * 1.02);
+    targetCtx.stroke();
+
+    targetCtx.strokeStyle = '#58A85B';
+    targetCtx.beginPath();
+    targetCtx.moveTo(radius * 0.06, leafBaseY);
+    targetCtx.quadraticCurveTo(radius * 0.38, -radius * 1.18, radius * 0.48, -radius * 1.0);
+    targetCtx.stroke();
+
+    targetCtx.strokeStyle = '#68BA6B';
+    targetCtx.beginPath();
+    targetCtx.moveTo(0, leafBaseY);
+    targetCtx.quadraticCurveTo(radius * 0.04, -radius * 1.25, -radius * 0.05, -radius * 1.28);
+    targetCtx.stroke();
+
+    const bodyGrad = targetCtx.createRadialGradient(
+      -radius * 0.28, -radius * 0.24, radius * 0.1,
+      0, radius * 0.05, radius * 0.98
+    );
+    bodyGrad.addColorStop(0, '#FFFFFF');
+    bodyGrad.addColorStop(0.55, '#F6F7F2');
+    bodyGrad.addColorStop(0.88, '#E1E6D8');
+    bodyGrad.addColorStop(1, '#C5CEBC');
+
+    targetCtx.fillStyle = bodyGrad;
+    targetCtx.beginPath();
+    targetCtx.moveTo(0, -radius * 0.82);
+    targetCtx.bezierCurveTo(
+      radius * 0.45, -radius * 0.65,
+      radius * 0.94, -radius * 0.25,
+      radius * 0.90, radius * 0.25
+    );
+    targetCtx.bezierCurveTo(
+      radius * 0.86, radius * 0.72,
+      radius * 0.42, radius * 0.88,
+      0, radius * 0.88
+    );
+    targetCtx.bezierCurveTo(
+      -radius * 0.42, radius * 0.88,
+      -radius * 0.86, radius * 0.72,
+      -radius * 0.90, radius * 0.25
+    );
+    targetCtx.bezierCurveTo(
+      -radius * 0.94, -radius * 0.25,
+      -radius * 0.45, -radius * 0.65,
+      0, -radius * 0.82
+    );
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    targetCtx.strokeStyle = '#B8C4B0';
+    targetCtx.lineWidth = Math.max(1.2, radius * 0.045);
+    targetCtx.stroke();
+
+    targetCtx.strokeStyle = 'rgba(182, 195, 173, 0.45)';
+    targetCtx.lineWidth = Math.max(1, radius * 0.035);
+    [-0.42, 0.42].forEach(dir => {
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -radius * 0.78);
+      targetCtx.quadraticCurveTo(radius * dir * 1.25, radius * 0.05, radius * dir * 0.35, radius * 0.85);
+      targetCtx.stroke();
+    });
+
+    targetCtx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(-radius * 0.32, -radius * 0.2, radius * 0.16, radius * 0.28, -0.45, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    if (numText !== null && numText !== undefined) {
+      const fontSize = Math.round(radius * 0.96);
+      targetCtx.font = `900 ${fontSize}px 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+
+      targetCtx.lineWidth = Math.max(3, radius * 0.14);
+      targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      targetCtx.strokeText(String(numText), 0, radius * 0.14);
+
+      targetCtx.fillStyle = '#233B26';
+      targetCtx.fillText(String(numText), 0, radius * 0.14);
+    }
+
+    targetCtx.restore();
+  }
+
+  function renderHeroOnion() {
+    const hCtx = heroCanvas.getContext('2d');
+    hCtx.clearRect(0, 0, heroCanvas.width, heroCanvas.height);
+    drawOnionGraphic(hCtx, 130, 148, 86, null);
+  }
+
+  function buildSpriteCache() {
+    spriteCache = {};
+    const size = Math.ceil(Math.min(cellW, cellH));
+    const radius = size * 0.41;
+    for (let n = 1; n <= 7; n++) {
+      const off = document.createElement('canvas');
+      off.width = Math.ceil(cellW * dpr);
+      off.height = Math.ceil(cellH * dpr);
+      const oCtx = off.getContext('2d');
+      oCtx.scale(dpr, dpr);
+      drawOnionGraphic(oCtx, cellW / 2, cellH * 0.56, radius, n);
+      spriteCache[n] = off;
+    }
+  }
+
+  function generateGuaranteedBoard() {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      let ok = true;
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c] !== 0) continue;
+
+          const candidates = [];
+          const shapes = [
+            { w: 2, h: 1, weight: 2 },
+            { w: 1, h: 2, weight: 2 },
+            { w: 3, h: 1, weight: 5 },
+            { w: 1, h: 3, weight: 5 },
+            { w: 2, h: 2, weight: 6 },
+            { w: 4, h: 1, weight: 3 },
+            { w: 1, h: 4, weight: 3 }
+          ];
+
+          for (const sh of shapes) {
+            if (r + sh.h <= ROWS && c + sh.w <= COLS) {
+              let free = true;
+              for (let dr = 0; dr < sh.h; dr++) {
+                for (let dc = 0; dc < sh.w; dc++) {
+                  if (board[r + dr][c + dc] !== 0) {
+                    free = false;
+                    break;
+                  }
+                }
+                if (!free) break;
+              }
+              if (free) {
+                for (let k = 0; k < sh.weight; k++) candidates.push(sh);
+              }
+            }
+          }
+
+          if (candidates.length === 0) {
+            ok = false;
+            break;
+          }
+
+          const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+          const count = chosen.w * chosen.h;
+          const nums = partitionInto13(count);
+          let idx = 0;
+          for (let dr = 0; dr < chosen.h; dr++) {
+            for (let dc = 0; dc < chosen.w; dc++) {
+              board[r + dr][c + dc] = nums[idx++];
+            }
+          }
+        }
+        if (!ok) break;
+      }
+
+      if (ok) return board;
+    }
+
+    const fallback = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c += 3) {
+        const nums = partitionInto13(3);
+        fallback[r][c] = nums[0];
+        fallback[r][c + 1] = nums[1];
+        fallback[r][c + 2] = nums[2];
+      }
+    }
+    return fallback;
+  }
+
+  function partitionInto13(count) {
+    while (true) {
+      const arr = [];
+      let rem = TARGET_SUM;
+      let valid = true;
+      for (let i = 0; i < count - 1; i++) {
+        const minVal = Math.max(1, rem - 7 * (count - 1 - i));
+        const maxVal = Math.min(7, rem - (count - 1 - i));
+        if (minVal > maxVal) {
+          valid = false;
+          break;
+        }
+        const val = Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal;
+        arr.push(val);
+        rem -= val;
+      }
+      if (valid && rem >= 1 && rem <= 7) {
+        arr.push(rem);
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+    }
+  }
+
+  function resizeCanvas() {
+    if (!gameScreen.classList.contains('active')) return;
+    const wrapRect = boardWrap.getBoundingClientRect();
+    const availW = Math.max(300, wrapRect.width - 8);
+    const availH = Math.max(180, wrapRect.height - 6);
+
+    cellW = Math.floor((availW - 12) / COLS);
+    cellH = Math.floor((availH - 12) / ROWS);
+    const maxAspect = 1.28;
+    if (cellW > cellH * maxAspect) cellW = Math.floor(cellH * maxAspect);
+    if (cellH > cellW * maxAspect) cellH = Math.floor(cellW * maxAspect);
+
+    const boardW = cellW * COLS + 12;
+    const boardH = cellH * ROWS + 12;
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = boardW + 'px';
+    canvas.style.height = boardH + 'px';
+    canvas.width = Math.round(boardW * dpr);
+    canvas.height = Math.round(boardH * dpr);
+
+    buildSpriteCache();
+    renderBoard();
+  }
+
+  function renderBoard() {
+    const w = canvas.width / dpr;
+    const h = canvas.height / dpr;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    ctx.fillStyle = '#EDF4EC';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = 'rgba(166, 192, 164, 0.28)';
+    ctx.lineWidth = 1;
+    for (let r = 0; r <= ROWS; r++) {
+      const y = padY + r * cellH;
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(padX + COLS * cellW, y);
+      ctx.stroke();
+    }
+    for (let c = 0; c <= COLS; c++) {
+      const x = padX + c * cellW;
+      ctx.beginPath();
+      ctx.moveTo(x, padY);
+      ctx.lineTo(x, padY + ROWS * cellH);
+      ctx.stroke();
+    }
+
+    const selectedSet = new Set(selectedCells.map(cell => `${cell.r},${cell.c}`));
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const val = grid[r][c];
+        if (val === 0) continue;
+
+        const x = padX + c * cellW;
+        const y = padY + r * cellH;
+        const isSel = selectedSet.has(`${r},${c}`);
+
+        if (isSel) {
+          ctx.fillStyle = 'rgba(91, 163, 100, 0.26)';
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 2, cellW - 4, cellH - 4, 10);
+          ctx.fill();
+        }
+
+        const sprite = spriteCache[val];
+        if (sprite) {
+          if (isSel) {
+            ctx.save();
+            ctx.translate(x + cellW / 2, y + cellH / 2);
+            ctx.scale(1.07, 1.07);
+            ctx.drawImage(sprite, -cellW / 2, -cellH / 2, cellW, cellH);
+            ctx.restore();
+          } else {
+            ctx.drawImage(sprite, x, y, cellW, cellH);
+          }
+        }
+      }
+    }
+
+    if (isDragging) {
+      const rx = Math.min(dragStart.x, dragEnd.x);
+      const ry = Math.min(dragStart.y, dragEnd.y);
+      const rw = Math.abs(dragEnd.x - dragStart.x);
+      const rh = Math.abs(dragEnd.y - dragStart.y);
+
+      ctx.fillStyle = 'rgba(82, 156, 92, 0.16)';
+      ctx.fillRect(rx, ry, rw, rh);
+
+      ctx.strokeStyle = '#3E8247';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.18;
+      p.life -= 0.04;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function spawnPopParticles(r, c) {
+    const cx = padX + (c + 0.5) * cellW;
+    const cy = padY + (r + 0.5) * cellH;
+    const colors = ['#74C378', '#FFFFFF', '#A5DC9E', '#F3E5AB'];
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+      const speed = 1.5 + Math.random() * 2.5;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.2,
+        size: 3 + Math.random() * 2.5,
+        color: colors[i % colors.length],
+        life: 1
+      });
+    }
+  }
+
+  function startRenderLoop() {
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    const loop = () => {
+      if (isPlaying) {
+        if (isDragging || particles.length > 0) {
+          renderBoard();
+        }
+        animFrameId = requestAnimationFrame(loop);
+      }
+    };
+    animFrameId = requestAnimationFrame(loop);
+  }
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  }
+
+  function updateSelectedCells() {
+    const minX = Math.min(dragStart.x, dragEnd.x);
+    const maxX = Math.max(dragStart.x, dragEnd.x);
+    const minY = Math.min(dragStart.y, dragEnd.y);
+    const maxY = Math.max(dragStart.y, dragEnd.y);
+
+    selectedCells = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c] === 0) continue;
+        const cx = padX + (c + 0.5) * cellW;
+        const cy = padY + (r + 0.5) * cellH;
+        const hitMarginX = cellW * 0.28;
+        const hitMarginY = cellH * 0.28;
+        if (
+          cx + hitMarginX >= minX &&
+          cx - hitMarginX <= maxX &&
+          cy + hitMarginY >= minY &&
+          cy - hitMarginY <= maxY
+        ) {
+          selectedCells.push({ r, c, val: grid[r][c] });
+        }
+      }
+    }
+  }
+
+  function onPointerDown(e) {
+    if (!isPlaying || isPaused) return;
+    e.preventDefault();
+    sound.unlock();
+    isDragging = true;
+    const pos = getCanvasPos(e);
+    dragStart = { ...pos };
+    dragEnd = { ...pos };
+    updateSelectedCells();
+    renderBoard();
+  }
+
+  function onPointerMove(e) {
+    if (!isDragging || !isPlaying || isPaused) return;
+    e.preventDefault();
+    dragEnd = getCanvasPos(e);
+    updateSelectedCells();
+  }
+
+  function onPointerUp(e) {
+    if (!isDragging) return;
+    e.preventDefault();
+    isDragging = false;
+
+    if (selectedCells.length >= 2) {
+      const sum = selectedCells.reduce((acc, item) => acc + item.val, 0);
+      if (sum === TARGET_SUM) {
+        selectedCells.forEach(cell => {
+          grid[cell.r][cell.c] = 0;
+          spawnPopParticles(cell.r, cell.c);
+        });
+        score += selectedCells.length;
+        scoreDisplay.textContent = score;
+        sound.playPopSound(selectedCells.length);
+
+        const remaining = grid.some(row => row.some(v => v !== 0));
+        if (!remaining) {
+          selectedCells = [];
+          renderBoard();
+          setTimeout(() => finishGame(true), 250);
+          return;
+        }
+      }
+    }
+
+    selectedCells = [];
+    renderBoard();
+  }
+
+  canvas.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+
+  canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('touchend', onPointerUp, { passive: false });
+
+  function loadRankings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRanking(nickname, finalScore, remainTime) {
+    const list = loadRankings();
+    const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    list.push({ id, nickname, score: finalScore, time: remainTime });
+    list.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.time - a.time));
+    const top10 = list.slice(0, 10);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(top10));
+    } catch (e) {}
+    return { top10, id };
+  }
+
+  function isNicknameDuplicate(name) {
+    const list = loadRankings();
+    return list.some(item => item.nickname.trim().toLowerCase() === name.trim().toLowerCase());
+  }
+
+  function renderRankingList(top10, highlightId) {
+    const listEl = document.getElementById('ranking-list');
+    listEl.innerHTML = '';
+    if (top10.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center; color:#6D8670; padding:24px; font-size:13px;">아직 등록된 기록이 없습니다.</div>';
+      return;
+    }
+
+    top10.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'rank-row' + (item.id === highlightId ? ' me' : '');
+      const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
+      row.innerHTML = `
+        <div class="rank-num">${medal}</div>
+        <div class="rank-name">${escapeHtml(item.nickname)}</div>
+        <div class="rank-score">${item.score}점</div>
+        <div class="rank-time">${item.time}초 남음</div>
+      `;
+      listEl.appendChild(row);
+    });
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function showScreen(screenEl) {
+    [startScreen, gameScreen, endScreen].forEach(s => s.classList.remove('active'));
+    screenEl.classList.add('active');
+  }
+
+  function checkOrientationPause() {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    if (isPlaying) {
+      isPaused = isPortrait || quitModal.classList.contains('active');
+      if (!isPortrait) {
+        resizeCanvas();
+      }
+    }
+  }
+
+  window.addEventListener('resize', checkOrientationPause);
+
+  function startNewGame() {
+    score = 0;
+    timeLeft = TOTAL_TIME;
+    isDragging = false;
+    selectedCells = [];
+    particles = [];
+    grid = generateGuaranteedBoard();
+
+    scoreDisplay.textContent = '0';
+    timeDisplay.textContent = String(TOTAL_TIME);
+    timePill.classList.remove('time-low');
+
+    showScreen(gameScreen);
+    isPlaying = true;
+    checkOrientationPause();
+    resizeCanvas();
+    startRenderLoop();
+
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (!isPlaying || isPaused) return;
+      timeLeft--;
+      timeDisplay.textContent = String(timeLeft);
+      if (timeLeft <= 15) {
+        timePill.classList.add('time-low');
+      }
+      if (timeLeft <= 0) {
+        finishGame(false);
+      }
+    }, 1000);
+
+    sound.startBgm();
+  }
+
+  function finishGame(cleared) {
+    isPlaying = false;
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    sound.stopBgm();
+
+    const { top10, id } = saveRanking(currentNickname, score, timeLeft);
+
+    document.getElementById('end-title').textContent = cleared ? '🎉 퍼펙트 클리어!' : '⏰ 시간 종료!';
+    document.getElementById('end-nickname').textContent = currentNickname;
+    document.getElementById('end-score').textContent = String(score);
+    document.getElementById('end-time').textContent = String(timeLeft);
+
+    renderRankingList(top10, id);
+    showScreen(endScreen);
+  }
+
+  function quitToHome() {
+    isPlaying = false;
+    isPaused = false;
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    sound.stopBgm();
+    quitModal.classList.remove('active');
+    nicknameError.textContent = '';
+    showScreen(startScreen);
+  }
+
+  startBtn.addEventListener('click', () => {
+    sound.unlock();
+    const rawName = nicknameInput.value.trim();
+    if (!rawName) {
+      nicknameError.textContent = '닉네임을 입력해 주세요!';
+      nicknameInput.focus();
+      return;
+    }
+    if (isNicknameDuplicate(rawName)) {
+      nicknameError.textContent = '이미 랭킹에 등록된 닉네임입니다. 다른 이름을 써주세요!';
+      nicknameInput.focus();
+      return;
+    }
+    nicknameError.textContent = '';
+    currentNickname = rawName;
+    startNewGame();
+  });
+
+  nicknameInput.addEventListener('input', () => {
+    nicknameError.textContent = '';
+  });
+
+  nicknameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') startBtn.click();
+  });
+
+  restartBtn.addEventListener('click', () => {
+    sound.unlock();
+    startNewGame();
+  });
+
+  bgmBtn.addEventListener('click', () => {
+    sound.toggleBgm();
+  });
+
+  quitBtn.addEventListener('click', () => {
+    isPaused = true;
+    quitModal.classList.add('active');
+  });
+
+  cancelQuitBtn.addEventListener('click', () => {
+    quitModal.classList.remove('active');
+    checkOrientationPause();
+  });
+
+  confirmQuitBtn.addEventListener('click', () => {
+    quitToHome();
+  });
+
+  playAgainBtn.addEventListener('click', () => {
+    quitToHome();
+    nicknameInput.value = '';
+    nicknameInput.focus();
+  });
+
+  renderHeroOnion();
+})();
+</script>
+</body>
+</html>
